@@ -412,6 +412,22 @@ function checkWinCondition(state: GameState): void {
   }
 }
 
+export function applyDailyBonus(
+  state: GameState,
+  cashBonus: number,
+  iqBonus: number,
+  streak: number,
+): GameState {
+  if (state.status !== 'playing') return state;
+  const next: GameState = structuredClone(state);
+  next.cash += Math.max(0, roundMoney(cashBonus));
+  next.financialIQ = clamp(next.financialIQ + Math.max(0, iqBonus), 0, 100);
+  next.happiness = clamp(next.happiness + 3, 0, 100);
+  next.lastMentorTip = `🔥 Pulso Diario completado (Racha ${streak} ${streak === 1 ? 'día' : 'días'}): +$${roundMoney(cashBonus)} en efectivo y +${iqBonus} IQ Financiero.`;
+  checkWinCondition(next);
+  return next;
+}
+
 export function formLLC(state: GameState): GameState {
   assertPlayable(state);
   if (state.hasLLC) {

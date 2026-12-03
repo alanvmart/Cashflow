@@ -1,4 +1,4 @@
-import type { FinancialSummary, GameState } from '@cashflow/shared';
+import type { DailyPulseResponse, FinancialSummary, GameState } from '@cashflow/shared';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -23,6 +23,8 @@ import { Sparkline } from '../Sparkline';
 interface DashboardTabProps {
   state: GameState;
   financials: FinancialSummary;
+  daily: DailyPulseResponse | null;
+  onOpenDaily: () => void;
   onNavigate: (tab: 'market' | 'balance' | 'life') => void;
 }
 
@@ -33,7 +35,13 @@ const CYCLE_STYLE = {
   recession: 'bg-cyan-500/14 border-cyan-400/35 text-cyan-200',
 };
 
-export function DashboardTab({ state, financials, onNavigate }: DashboardTabProps) {
+export function DashboardTab({
+  state,
+  financials,
+  daily,
+  onOpenDaily,
+  onNavigate,
+}: DashboardTabProps) {
   const netWorthSeries = state.history.map((h) => h.netWorth);
   const netWorthUp =
     netWorthSeries.length < 2 || netWorthSeries[netWorthSeries.length - 1] >= netWorthSeries[0];
@@ -49,6 +57,61 @@ export function DashboardTab({ state, financials, onNavigate }: DashboardTabProp
 
   return (
     <div className="space-y-4">
+      {/* Daily Pulse Retention Banner */}
+      {daily && (
+        <button
+          type="button"
+          onClick={() => {
+            haptic('tap');
+            onOpenDaily();
+          }}
+          className={`w-full text-left rounded-2xl px-4 py-3 flex items-center justify-between gap-3 transition cursor-pointer ${
+            daily.profile.todayAnswered
+              ? 'neo-card border-emerald-400/25 hover:border-emerald-400/45'
+              : 'neo-card-epic hover:brightness-110'
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 relative ${
+                daily.profile.todayAnswered
+                  ? 'bg-emerald-500/15 border border-emerald-400/30'
+                  : 'bg-amber-400/20 border border-amber-300/40'
+              }`}
+            >
+              {daily.challenge.emoji}
+              {!daily.profile.todayAnswered && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-300 animate-ping" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-display text-xs font-bold text-white">
+                  {daily.profile.todayAnswered
+                    ? 'Pulso Diario completado ✅'
+                    : `🔥 Pulso Diario: ${daily.challenge.title}`}
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400/18 text-amber-200 tabular-nums">
+                  🔥 {daily.profile.currentStreak}d
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300/85 truncate mt-0.5">
+                {daily.profile.todayAnswered
+                  ? `Racha activa · ${daily.profile.totalXP} XP · Toca para ver la lección`
+                  : `Reto de 60s · Gana +${formatMoney(daily.challenge.rewardCash)} y +${daily.challenge.rewardIQ} IQ hoy`}
+              </p>
+            </div>
+          </div>
+          <span
+            className={`text-xs font-bold shrink-0 ${
+              daily.profile.todayAnswered ? 'text-emerald-300' : 'text-amber-300'
+            }`}
+          >
+            {daily.profile.todayAnswered ? 'Ver →' : 'Jugar →'}
+          </span>
+        </button>
+      )}
+
       {/* Macro Cycle Status Bar */}
       <div className={`rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 ${CYCLE_STYLE[state.macroCycle.id]}`}>
         <div className="flex items-center gap-3 min-w-0">

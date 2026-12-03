@@ -1,4 +1,5 @@
 import type {
+  DailyPulseResponse,
   FinancialSummary,
   GameState,
   LeaderboardEntry,
@@ -57,6 +58,12 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 export const api = {
   getMeta: () => request<MetaResponse>('/api/meta'),
   getGame: () => request<GameResponse>('/api/game'),
+  getDaily: () => request<DailyPulseResponse>('/api/daily'),
+  answerDaily: (optionId: string) =>
+    request<{ daily: DailyPulseResponse; game: GameResponse | null }>('/api/daily/answer', {
+      method: 'POST',
+      body: JSON.stringify({ optionId }),
+    }),
   getLeaderboard: () => request<{ entries: LeaderboardEntry[] }>('/api/leaderboard'),
   newGame: (professionId: string) =>
     request<GameResponse>('/api/game/new', {

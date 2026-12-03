@@ -250,3 +250,66 @@ export interface LeaderboardEntry {
   netWorth: number;
   updatedAt: string;
 }
+
+export type DailyCategory = 'activo_pasivo' | 'deuda' | 'inversion' | 'impuestos';
+
+export interface DailyOption {
+  id: string;
+  label: string;
+  sublabel?: string;
+}
+
+export interface DailyChallenge {
+  id: string;
+  category: DailyCategory;
+  emoji: string;
+  title: string;
+  scenario: string;
+  options: DailyOption[];
+  correctOptionId: string;
+  explanation: string;
+  rewardCash: number;
+  rewardIQ: number;
+}
+
+export interface DailyChallengePublic {
+  id: string;
+  dateKey: string;
+  category: DailyCategory;
+  emoji: string;
+  title: string;
+  scenario: string;
+  options: DailyOption[];
+  rewardCash: number;
+  rewardIQ: number;
+}
+
+export interface DailyProfile {
+  currentStreak: number;
+  bestStreak: number;
+  totalAnswered: number;
+  totalCorrect: number;
+  totalXP: number;
+  lastPlayedDate: string | null;
+  todayAnswered: boolean;
+  todayCorrect: boolean | null;
+  todaySelectedOptionId: string | null;
+  todayCorrectOptionId: string | null;
+  todayExplanation: string | null;
+}
+
+export interface DailyPulseResponse {
+  dateKey: string;
+  challenge: DailyChallengePublic;
+  profile: DailyProfile;
+  appliedCashBonus?: number;
+  appliedIQBonus?: number;
+}
+
+export interface StreakLeaderEntry {
+  userId: string;
+  displayName: string;
+  currentStreak: number;
+  bestStreak: number;
+  totalXP: number;
+}

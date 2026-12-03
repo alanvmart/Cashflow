@@ -6,17 +6,21 @@ import {
   LIFE_ACTIONS,
   PROFESSIONS,
   advanceMonth,
+  applyDailyBonus,
   buyDeal,
   buyStock,
   computeFinancials,
   createNewGame,
   formLLC,
+  getDailyChallengeForDate,
+  getUtcDateKey,
   performLifeAction,
   repayLoan,
   resolveEvent,
   sellOwnedAsset,
   sellStock,
   takeBankLoan,
+  toPublicDailyChallenge,
   type GameState,
 } from '@cashflow/shared';
 import { Hono } from 'hono';
@@ -25,7 +29,15 @@ import { z } from 'zod';
 import { authenticateRequest, type AuthUser } from './auth.js';
 import { startTelegramBot } from './bot.js';
 import { config } from './config.js';
-import { getLeaderboard, getPlayerGame, recordVictory, savePlayerGame } from './db.js';
+import {
+  getDailyProfile,
+  getLeaderboard,
+  getPlayerGame,
+  getTopStreaks,
+  recordVictory,
+  savePlayerGame,
+  submitDailyAnswer,
+} from './db.js';
 
 type Env = {
   Variables: {
@@ -54,6 +66,30 @@ app.get('/api/meta', (c) =>
 );
 
 app.get('/api/leaderboard', (c) => c.json({ entries: getLeaderboard(15) }));
+
+app.get('/api/daily/streaks', (c) => c.json({ entries: getTopStreaks(15) }));
+
+app.use('/api/daily', async (c, next) => {
+  const user = authenticateRequest(c.req.raw.headers);
+  if (!user) {
+    return c.json({ error: 'Sesión de Telegram inválida o no autorizada.' }, 401);
+  }
+  c.set('user', user);
+  await next();
+});
+
+app.use('/api/daily/*', async (c, next) => {
+  if (c.req.path === '/api/daily/streaks') {
+    await next();
+    return;
+  }
+  const user = authenticateRequest(c.req.raw.headers);
+  if (!user) {
+    return c.json({ error: 'Sesión de Telegram inválida o no autorizada.' }, 401);
+  }
+  c.set('user', user);
+  await next();
+});
 
 app.use('/api/game/*', async (c, next) => {
   const user = authenticateRequest(c.req.raw.headers);
@@ -194,6 +230,45 @@ app.post('/api/game/advance', (c) => {
   const user = c.get('user');
   const next = advanceMonth(requireExistingGame(user));
   return c.json(persistAndRespond(user, next));
+});
+
+app.get('/api/daily', (c) => {
+  const user = c.get('user');
+  const dateKey = getUtcDateKey();
+  const challenge = toPublicDailyChallenge(getDailyChallengeForDate(dateKey), dateKey);
+  const profile = getDailyProfile(user.id, dateKey);
+  return c.json({ dateKey, challenge, profile });
+});
+
+app.post('/api/daily/answer', async (c) => {
+  const user = c.get('user');
+  const body = z.object({ optionId: z.string().min(1) }).parse(await c.req.json());
+  const dateKey = getUtcDateKey();
+  const result = submitDailyAnswer(user.id, user.displayName, body.optionId, dateKey);
+
+  let gamePayload: ReturnType<typeof persistAndRespond> | null = null;
+  const existingGame = getPlayerGame(user.id);
+  if (existingGame && existingGame.status === 'playing') {
+    const updated = applyDailyBonus(
+      existingGame,
+      result.cashBonus,
+      result.iqBonus,
+      result.profile.currentStreak,
+    );
+    gamePayload = persistAndRespond(user, updated);
+  }
+
+  const challenge = toPublicDailyChallenge(getDailyChallengeForDate(dateKey), dateKey);
+  return c.json({
+    daily: {
+      dateKey,
+      challenge,
+      profile: result.profile,
+      appliedCashBonus: result.cashBonus,
+      appliedIQBonus: result.iqBonus,
+    },
+    game: gamePayload,
+  });
 });
 
 app.onError((err, c) => {

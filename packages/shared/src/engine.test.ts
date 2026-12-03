@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeDailyStreakReward,
+  getDailyChallengeForDate,
+  getPreviousUtcDateKey,
+} from './dailyPulse.js';
+import {
   advanceMonth,
+  applyDailyBonus,
   buyDeal,
   buyStock,
   computeFinancials,
@@ -211,6 +217,25 @@ describe('CashFlow Game Engine v2 (Kiyosaki Calibrated)', () => {
     expect(migrated.version).toBe(3);
     expect(migrated.hasLLC).toBe(false);
     expect(migrated.completedMissions).toEqual([]);
+  });
+
+  it('selects deterministic daily challenges, scales streak rewards, and applies live game bonus', () => {
+    const chA = getDailyChallengeForDate('2026-12-03');
+    const chB = getDailyChallengeForDate('2026-12-03');
+    expect(chA.id).toBe(chB.id);
+    expect(getPreviousUtcDateKey('2026-12-03')).toBe('2026-12-02');
+
+    const day1 = computeDailyStreakReward(chA, true, 1);
+    const day6 = computeDailyStreakReward(chA, true, 6);
+    expect(day6.cashBonus).toBeGreaterThan(day1.cashBonus);
+    expect(day6.xpGain).toBeGreaterThan(day1.xpGain);
+
+    let state = createNewGame('developer', fixedRng);
+    const beforeCash = state.cash;
+    const beforeIQ = state.financialIQ;
+    state = applyDailyBonus(state, day6.cashBonus, day6.iqBonus, 6);
+    expect(state.cash).toBe(beforeCash + day6.cashBonus);
+    expect(state.financialIQ).toBe(beforeIQ + day6.iqBonus);
   });
 
   it('buys deals and detects financial freedom win', () => {

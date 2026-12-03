@@ -1,4 +1,5 @@
 import type {
+  DailyPulseResponse,
   FinancialSummary,
   GameState,
   LeaderboardEntry,
@@ -9,6 +10,7 @@ import type {
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   FastForward,
+  Flame,
   HeartPulse,
   LayoutDashboard,
   PieChart,
@@ -19,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatedNumber } from './components/AnimatedNumber';
+import { DailyPulseModal } from './components/DailyPulseModal';
 import { EndgameModal } from './components/EndgameModal';
 import { EventModal } from './components/EventModal';
 import { FreedomGauge } from './components/FreedomGauge';
@@ -60,6 +63,8 @@ export function App() {
   const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [daily, setDaily] = useState<DailyPulseResponse | null>(null);
+  const [dailyOpen, setDailyOpen] = useState(false);
   const [choosingProfession, setChoosingProfession] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [cashPulse, setCashPulse] = useState<{ id: number; delta: number } | null>(null);
@@ -112,10 +117,15 @@ export function App() {
     let mounted = true;
     (async () => {
       try {
-        const [meta, game] = await Promise.all([api.getMeta(), api.getGame()]);
+        const [meta, game, dailyRes] = await Promise.all([
+          api.getMeta(),
+          api.getGame(),
+          api.getDaily().catch(() => null),
+        ]);
         if (!mounted) return;
         setProfessions(meta.professions);
         setLifeActions(meta.lifeActions);
+        if (dailyRes) setDaily(dailyRes);
         applyResponse(game);
       } catch (err) {
         if (mounted) {
@@ -137,6 +147,32 @@ export function App() {
       setLeaderboardOpen(true);
     } catch {
       pushToast('No se pudo cargar el ranking', 'rose');
+    }
+  };
+
+  const handleAnswerDaily = async (optionId: string) => {
+    setBusy(true);
+    try {
+      const res = await api.answerDaily(optionId);
+      setDaily(res.daily);
+      if (res.game) {
+        applyResponse(res.game);
+      }
+      if (res.daily.profile.todayCorrect) {
+        haptic('success');
+        pushToast(
+          `🔥 ¡Correcto! Racha ${res.daily.profile.currentStreak}d · +${formatMoney(res.daily.appliedCashBonus ?? 0)}`,
+          'cyan',
+        );
+      } else {
+        haptic('tap');
+        pushToast(`💡 Racha ${res.daily.profile.currentStreak}d · +$150 por entrenar hoy`, 'emerald');
+      }
+    } catch (err) {
+      haptic('error');
+      pushToast(err instanceof Error ? err.message : 'No se pudo enviar respuesta', 'rose');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -180,8 +216,10 @@ export function App() {
       <>
         <ProfessionSelect
           professions={professions}
+          daily={daily}
           loading={busy}
           onOpenLeaderboard={openLeaderboard}
+          onOpenDaily={() => setDailyOpen(true)}
           onSelect={(professionId) => {
             runAction(
               () => api.newGame(professionId),
@@ -191,6 +229,14 @@ export function App() {
               setTab('dashboard');
             });
           }}
+        />
+        <DailyPulseModal
+          open={dailyOpen}
+          data={daily}
+          busy={busy}
+          hasActiveGame={Boolean(state && state.status === 'playing')}
+          onClose={() => setDailyOpen(false)}
+          onAnswer={handleAnswerDaily}
         />
         <LeaderboardModal
           open={leaderboardOpen}
@@ -279,6 +325,24 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {daily && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic('tap');
+                  setDailyOpen(true);
+                }}
+                aria-label="Pulso Diario"
+                className={`relative h-9 px-2.5 rounded-xl flex items-center gap-1 text-xs font-bold cursor-pointer ${
+                  daily.profile.todayAnswered
+                    ? 'btn-game-ghost text-amber-300'
+                    : 'btn-game-amber text-slate-950'
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5 fill-current" />
+                <span className="tabular-nums">{daily.profile.currentStreak}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -326,6 +390,21 @@ export function App() {
               </div>
 
               <div className="flex items-center gap-1.5">
+                {daily && (
+                  <button
+                    type="button"
+                    onClick={() => setDailyOpen(true)}
+                    title="Pulso Diario y Racha"
+                    className={`h-9 px-2.5 rounded-xl flex items-center gap-1 text-xs font-bold cursor-pointer ${
+                      daily.profile.todayAnswered
+                        ? 'btn-game-ghost text-amber-300'
+                        : 'btn-game-amber text-slate-950'
+                    }`}
+                  >
+                    <Flame className="w-3.5 h-3.5 fill-current" />
+                    <span className="tabular-nums">{daily.profile.currentStreak}</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={openLeaderboard}
@@ -467,7 +546,13 @@ export function App() {
               transition={{ duration: 0.16 }}
             >
               {tab === 'dashboard' && (
-                <DashboardTab state={state} financials={financials} onNavigate={setTab} />
+                <DashboardTab
+                  state={state}
+                  financials={financials}
+                  daily={daily}
+                  onOpenDaily={() => setDailyOpen(true)}
+                  onNavigate={setTab}
+                />
               )}
               {tab === 'market' && (
                 <MarketTab
@@ -623,6 +708,15 @@ export function App() {
         financials={financials}
         onRestart={() => setChoosingProfession(true)}
         onOpenLeaderboard={openLeaderboard}
+      />
+
+      <DailyPulseModal
+        open={dailyOpen}
+        data={daily}
+        busy={busy}
+        hasActiveGame={state.status === 'playing'}
+        onClose={() => setDailyOpen(false)}
+        onAnswer={handleAnswerDaily}
       />
 
       <LeaderboardModal

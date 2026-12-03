@@ -1,14 +1,17 @@
-import { getSalaryTaxRate, type Profession } from '@cashflow/shared';
+import type { DailyPulseResponse, Profession } from '@cashflow/shared';
+import { getSalaryTaxRate } from '@cashflow/shared';
 import { motion } from 'framer-motion';
-import { ArrowRight, Sparkles, Trophy } from 'lucide-react';
+import { ArrowRight, Flame, Sparkles, Trophy } from 'lucide-react';
 import { formatMoney } from '../lib/format';
 import { haptic } from '../lib/telegram';
 
 interface ProfessionSelectProps {
   professions: Profession[];
+  daily: DailyPulseResponse | null;
   loading: boolean;
   onSelect: (professionId: string) => void;
   onOpenLeaderboard: () => void;
+  onOpenDaily: () => void;
 }
 
 const ACCENT_MAP: Record<Profession['accent'], { ring: string; badge: string; glow: string }> = {
@@ -36,9 +39,11 @@ const ACCENT_MAP: Record<Profession['accent'], { ring: string; badge: string; gl
 
 export function ProfessionSelect({
   professions,
+  daily,
   loading,
   onSelect,
   onOpenLeaderboard,
+  onOpenDaily,
 }: ProfessionSelectProps) {
   return (
     <div className="min-h-dvh game-backdrop flex flex-col items-center justify-center px-4 py-8">
@@ -60,17 +65,34 @@ export function ProfessionSelect({
             Escapa de la carrera de ratas construyendo <span className="text-slate-200 font-medium">ingresos pasivos</span> que superen tus gastos mensuales. Elige tu punto de partida:
           </p>
 
-          <button
-            type="button"
-            onClick={() => {
-              haptic('tap');
-              onOpenLeaderboard();
-            }}
-            className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl btn-game-ghost text-xs font-semibold text-amber-300 cursor-pointer"
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            Ver Ranking de Escapistas
-          </button>
+          <div className="mt-4 flex items-center justify-center gap-2.5 flex-wrap">
+            {daily && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic('tap');
+                  onOpenDaily();
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl btn-game-amber text-xs font-bold cursor-pointer"
+              >
+                <Flame className="w-3.5 h-3.5 fill-current" />
+                {daily.profile.todayAnswered
+                  ? `Racha 🔥 ${daily.profile.currentStreak}d`
+                  : 'Pulso Diario (60s)'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                haptic('tap');
+                onOpenLeaderboard();
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl btn-game-ghost text-xs font-semibold text-amber-300 cursor-pointer"
+            >
+              <Trophy className="w-3.5 h-3.5" />
+              Ranking de Escapistas
+            </button>
+          </div>
         </motion.div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

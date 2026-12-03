@@ -1,6 +1,7 @@
+import { getDailyChallengeForDate, getUtcDateKey } from '@cashflow/shared';
 import { Bot, InlineKeyboard } from 'grammy';
 import { config } from './config.js';
-import { getLeaderboard } from './db.js';
+import { getDailyProfile, getLeaderboard, getTopStreaks } from './db.js';
 
 export function startTelegramBot(): Bot | null {
   if (!config.botToken) {
@@ -16,15 +17,69 @@ export function startTelegramBot(): Bot | null {
       [
         '💸 *Bienvenido a CashFlow — Escape de la Carrera de Ratas*',
         '',
-        'Invierte en bolsa, compra propiedades y negocios, controla tus deudas y equilibra tu salud y felicidad.',
+        'Invierte en bolsa (`OK4U`, ETFs, REITs), adquiere bienes raíces y negocios, funda tu LLC y domina el flujo de caja.',
         '',
-        '🎯 *Meta:* Logra que tus *ingresos pasivos* superen tus *gastos mensuales*.',
+        '🔥 *Nuevo:* Resuelve el *Pulso Diario* cada 24h (/pulso) para construir tu racha y ganar bonos en tu partida.',
+        '🎯 *Meta:* Que tus *ingresos pasivos netos* superen tus gastos mensuales.',
       ].join('\n'),
       {
         parse_mode: 'Markdown',
         reply_markup: keyboard,
       },
     );
+  });
+
+  bot.command('pulso', async (ctx) => {
+    const userId = String(ctx.from?.id ?? '');
+    const dateKey = getUtcDateKey();
+    const challenge = getDailyChallengeForDate(dateKey);
+    const profile = userId ? getDailyProfile(userId, dateKey) : null;
+
+    const keyboard = new InlineKeyboard().webApp(
+      profile?.todayAnswered ? '🔥 Ver mi Racha en CashFlow' : '🔥 Resolver Pulso de Hoy',
+      config.webappUrl,
+    );
+
+    const statusLine = profile?.todayAnswered
+      ? `✅ Ya completaste el reto de hoy · Racha activa: *${profile.currentStreak} ${profile.currentStreak === 1 ? 'día' : 'días'}*`
+      : `⏳ Reto de hoy disponible · Gana hasta *+$${challenge.rewardCash}* y *+${challenge.rewardIQ} IQ*`;
+
+    await ctx.reply(
+      [
+        `${challenge.emoji} *Pulso Diario — ${challenge.title}*`,
+        '',
+        statusLine,
+        'Abre la Mini App para responder en menos de 60 segundos y proteger tu racha 🔥.',
+      ].join('\n'),
+      {
+        parse_mode: 'Markdown',
+        reply_markup: keyboard,
+      },
+    );
+  });
+
+  bot.command('racha', async (ctx) => {
+    const userId = String(ctx.from?.id ?? '');
+    const profile = userId ? getDailyProfile(userId) : null;
+    const leaders = getTopStreaks(8);
+
+    const myStats = profile
+      ? `🔥 *Tu racha:* ${profile.currentStreak} días (récord: ${profile.bestStreak}) · *${profile.totalXP} XP* (${profile.totalCorrect}/${profile.totalAnswered} aciertos)\n\n`
+      : '';
+
+    const board =
+      leaders.length > 0
+        ? leaders
+            .map(
+              (l, idx) =>
+                `${idx + 1}. *${l.displayName}* — 🔥 ${l.currentStreak}d (máx ${l.bestStreak}d) · ${l.totalXP} XP`,
+            )
+            .join('\n')
+        : 'Todavía nadie tiene racha activa. ¡Empieza hoy con /pulso!';
+
+    await ctx.reply(`${myStats}🏆 *Top Rachas Diarias*\n\n${board}`, {
+      parse_mode: 'Markdown',
+    });
   });
 
   bot.command('ranking', async (ctx) => {
@@ -46,11 +101,11 @@ export function startTelegramBot(): Bot | null {
   bot.command('ayuda', async (ctx) => {
     await ctx.reply(
       [
-        '📘 *Cómo jugar CashFlow*',
-        '1. Elige una profesión inicial.',
-        '2. Usa tu flujo de caja y energía mensual para comprar acciones con dividendos, propiedades o negocios.',
-        '3. Cuida tu Salud y Felicidad en la pestaña *Vida* para evitar gastos por burnout.',
-        '4. Avanza mes a mes, resuelve eventos y alcanza el *100% de Libertad Financiera*.',
+        '📘 *Comandos de CashFlow*',
+        '/start — Abrir la Mini App',
+        '/pulso — Reto financiero diario «¿Activo o Pasivo?»',
+        '/racha — Ver tu racha diaria y el top de rachas',
+        '/ranking — Top jugadores que escaparon en menos meses',
       ].join('\n'),
       { parse_mode: 'Markdown' },
     );

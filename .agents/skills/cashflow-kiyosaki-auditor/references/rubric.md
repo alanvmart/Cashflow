@@ -41,5 +41,5 @@ Verify all user-facing copy in `packages/shared` and `apps/web`:
 
 - **Fase 1 (P0 — Done):** Anti-exploit math, 25+ Kiyosaki events, macro cycles, `OK4U` + splits, trap assets, Financial IQ, variable macro loan rates (`8% / 10% / 12%`), inline credit financing on stocks & deals.
 - **Fase 2 (P1 — Done):** Progressive taxes + LLC/Holding (`15% → 4%` passive tax), animated 4-quadrant Rich Dad Flow Diagram, 3 novice missions, 5-axis Radar Post-Mortem (`S/A/B/C`), cash delta particles & milestone celebrations.
-- **Fase 3 (P2 — Planned):** Daily Retention in Telegram (Pulso Diario «¿Activo o Pasivo?» + Racha `🔥`, Reto Semanal con semilla compartida, duelos en grupos, alertas opt-in del bot).
+- **Fase 3 (P2 — Done - Core):** Pulso Diario («¿Activo o Pasivo?» — 21 retos diarios determinísticos) + Racha `🔥` + XP + Bono en partida viva + Comandos Telegram `/pulso` y `/racha`. *(Pendiente P2b opcional: Reto Semanal con semilla compartida y duelos en grupos).*
 - **Fase 4 (P3 — Planned):** Acto II — *La Vía Rápida (Fast Track)* y elección de «Tu Sueño».
