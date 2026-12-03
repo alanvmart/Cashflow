@@ -1,0 +1,12 @@
+{
+  "name": "cashflow-miniapp",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.25.1",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @cashflow/server --filter @cashflow/web dev",
+    "build": "pnpm --filter @cashflow/shared build && pnpm --filter @cashflow/server build && pnpm --filter @cashflow/web build",
+    "test": "pnpm --filter @cashflow/shared test",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

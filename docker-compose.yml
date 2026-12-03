@@ -1,0 +1,38 @@
+services:
+  cashflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cashflow-miniapp
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATABASE_PATH: /app/data/cashflow.db
+    ports:
+      - "${PORT:-3001}:3001"
+    volumes:
+      - cashflow_data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Opcional: si prefieres correr cloudflared dentro de Docker en lugar del host
+  # Usa: docker compose --profile tunnel up -d --build
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cashflow-cloudflared
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      cashflow:
+        condition: service_healthy
+
+volumes:
+  cashflow_data:
