@@ -1,5 +1,5 @@
 import type { FinancialSummary, GameState, LifeAction } from '@cashflow/shared';
-import { Brain, Heart, Landmark, Smile, Zap } from 'lucide-react';
+import { Brain, Building, CheckCircle2, Heart, Landmark, Smile, Zap } from 'lucide-react';
 import { formatMoney } from '../../lib/format';
 import { haptic } from '../../lib/telegram';
 
@@ -10,6 +10,7 @@ interface LifeBankTabProps {
   busy: boolean;
   onLifeAction: (actionId: string) => void;
   onTakeLoan: (amount: number) => void;
+  onFormLLC: () => void;
 }
 
 const LOAN_PRESETS = [500, 1500, 3000, 5000];
@@ -21,7 +22,9 @@ export function LifeBankTab({
   busy,
   onLifeAction,
   onTakeLoan,
+  onFormLLC,
 }: LifeBankTabProps) {
+  const hasPositiveAsset = state.ownedAssets.some((a) => a.monthlyCashflow > 0);
   return (
     <div className="space-y-4">
       {/* Vitals & Financial IQ Card */}
@@ -153,6 +156,81 @@ export function LifeBankTab({
             </div>
           );
         })}
+      </div>
+
+      {/* LLC / Holding Corporate Structure (Rich Dad Ch. 4) */}
+      <div
+        className={`rounded-3xl p-4 sm:p-5 ${
+          state.hasLLC ? 'neo-card border-emerald-400/35' : 'neo-card-epic'
+        }`}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-amber-400/18 border border-amber-300/35 flex items-center justify-center text-amber-300 shrink-0">
+              {state.hasLLC ? <CheckCircle2 className="w-5 h-5 text-emerald-300" /> : <Building className="w-5 h-5" />}
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="font-display text-sm font-bold text-white">
+                  {state.hasLLC ? 'Holding / LLC Activa' : 'Fundar tu LLC / Holding (Cap. 4)'}
+                </h2>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-400/18 text-amber-200">
+                  Impuesto pasivos: {state.hasLLC ? '4% ✅' : '15% → 4%'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300/85 mt-1 leading-relaxed">
+                {state.hasLLC
+                  ? 'Tus negocios y rentas tributan al 4% y ahorras 28% en ajustes fiscales anuales.'
+                  : 'Deduce gastos legalmente sobre tus activos y acelera tu escape de la Carrera de Ratas.'}
+              </p>
+              {!state.hasLLC && (
+                <div className="flex flex-wrap gap-2 mt-2 text-[10px] font-semibold">
+                  <span
+                    className={`px-2 py-0.5 rounded-md ${
+                      state.financialIQ >= 40
+                        ? 'bg-emerald-500/20 text-emerald-200'
+                        : 'bg-slate-950/60 text-slate-400'
+                    }`}
+                  >
+                    {state.financialIQ >= 40 ? '✓' : '○'} IQ ≥ 40 ({state.financialIQ})
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-md ${
+                      hasPositiveAsset
+                        ? 'bg-emerald-500/20 text-emerald-200'
+                        : 'bg-slate-950/60 text-slate-400'
+                    }`}
+                  >
+                    {hasPositiveAsset ? '✓' : '○'} ≥ 1 activo generador
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-md ${
+                      state.cash >= financials.llcCost
+                        ? 'bg-emerald-500/20 text-emerald-200'
+                        : 'bg-slate-950/60 text-slate-400'
+                    }`}
+                  >
+                    {state.cash >= financials.llcCost ? '✓' : '○'} {formatMoney(financials.llcCost)} efectivo
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {!state.hasLLC && (
+            <button
+              type="button"
+              disabled={busy || !financials.canFormLLC}
+              onClick={() => {
+                haptic('success');
+                onFormLLC();
+              }}
+              className="shrink-0 px-4 py-3 rounded-2xl btn-game-amber font-display font-bold text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Constituir ({formatMoney(financials.llcCost)})
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Bank Leverage Card */}

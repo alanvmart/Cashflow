@@ -178,6 +178,17 @@ dialog::backdrop {
   }
 }
 
+@keyframes cashflow-dash {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.flow-pipe-animate {
+  stroke-dasharray: 6 8;
+  animation: cashflow-dash 1.2s linear infinite;
+}
+
 /* Subtle custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

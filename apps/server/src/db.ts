@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { GameState, LeaderboardEntry } from '@cashflow/shared';
+import { normalizeGameState, type GameState, type LeaderboardEntry } from '@cashflow/shared';
 import { config } from './config.js';
 
 fs.mkdirSync(path.dirname(config.databasePath), { recursive: true });
@@ -34,11 +34,11 @@ export function getPlayerGame(userId: string): GameState | null {
   if (!row) return null;
   try {
     const parsed = JSON.parse(row.state_json) as GameState;
-    // Invalidate older v1 saves cleanly after v2 economic overhaul
-    if (!parsed || parsed.version !== 2 || !parsed.macroCycle) {
+    // Invalidate ancient v1 saves cleanly, smoothly migrate v2 -> v3!
+    if (!parsed || parsed.version < 2 || !parsed.macroCycle) {
       return null;
     }
-    return parsed;
+    return normalizeGameState(parsed);
   } catch {
     return null;
   }

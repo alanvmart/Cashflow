@@ -10,6 +10,7 @@ import {
   buyStock,
   computeFinancials,
   createNewGame,
+  formLLC,
   performLifeAction,
   repayLoan,
   resolveEvent,
@@ -180,6 +181,12 @@ app.post('/api/game/event/resolve', async (c) => {
   const user = c.get('user');
   const body = z.object({ choiceId: z.string().min(1) }).parse(await c.req.json());
   const next = resolveEvent(requireExistingGame(user), body.choiceId);
+  return c.json(persistAndRespond(user, next));
+});
+
+app.post('/api/game/llc', (c) => {
+  const user = c.get('user');
+  const next = formLLC(requireExistingGame(user));
   return c.json(persistAndRespond(user, next));
 });
 

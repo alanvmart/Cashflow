@@ -1,4 +1,4 @@
-import type { Profession } from '@cashflow/shared';
+import { getSalaryTaxRate, type Profession } from '@cashflow/shared';
 import { motion } from 'framer-motion';
 import { ArrowRight, Sparkles, Trophy } from 'lucide-react';
 import { formatMoney } from '../lib/format';
@@ -76,7 +76,8 @@ export function ProfessionSelect({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {professions.map((prof, idx) => {
             const theme = ACCENT_MAP[prof.accent];
-            const netFlow = prof.salary - prof.fixedExpenses - prof.startingDebtPayment;
+            const tax = Math.round(prof.salary * getSalaryTaxRate(prof.salary));
+            const netFlow = prof.salary - prof.fixedExpenses - prof.startingDebtPayment - tax;
             return (
               <motion.button
                 key={prof.id}

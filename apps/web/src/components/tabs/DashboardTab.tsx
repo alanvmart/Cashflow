@@ -6,6 +6,8 @@ import {
   ArrowUpRight,
   Brain,
   Briefcase,
+  CheckCircle2,
+  Circle,
   Flame,
   ShieldCheck,
   Sparkles,
@@ -36,6 +38,8 @@ export function DashboardTab({ state, financials, onNavigate }: DashboardTabProp
   const netWorthUp =
     netWorthSeries.length < 2 || netWorthSeries[netWorthSeries.length - 1] >= netWorthSeries[0];
   const lowVitals = state.health < 30 || state.happiness < 25;
+  const incompleteMissions = financials.missions.filter((m) => !m.completed).length;
+  const freedomExpenses = Math.max(1, financials.totalExpenses - financials.totalTaxes);
   const reserveColor =
     financials.emergencyMonths >= 3
       ? 'text-emerald-300'
@@ -127,6 +131,40 @@ export function DashboardTab({ state, financials, onNavigate }: DashboardTabProp
         </div>
       )}
 
+      {/* Novice Missions Onboarding Checklist (hides automatically once all 3 done!) */}
+      {incompleteMissions > 0 && (
+        <div className="neo-card-rare rounded-2xl p-3.5 sm:p-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-display text-xs font-bold uppercase tracking-wider text-cyan-200">
+              🎯 Misiones de Inicio ({3 - incompleteMissions}/3)
+            </span>
+            <span className="text-[10px] text-slate-400">Recompensas automáticas</span>
+          </div>
+          <div className="space-y-1.5">
+            {financials.missions.map((m) => (
+              <div
+                key={m.id}
+                className={`flex items-center justify-between gap-2 text-xs rounded-xl px-2.5 py-1.5 ${
+                  m.completed ? 'bg-emerald-500/12 text-emerald-200' : 'bg-slate-950/55 text-slate-300'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  {m.completed ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  ) : (
+                    <Circle className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  )}
+                  <span className={m.completed ? 'line-through opacity-75 truncate' : 'truncate'}>
+                    {m.title}
+                  </span>
+                </span>
+                <span className="text-[10px] font-bold text-amber-300 shrink-0">{m.rewardLabel}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Mobile Freedom Hero */}
       <div className="neo-card rounded-3xl p-5 lg:hidden">
         <div className="flex items-center justify-between gap-4">
@@ -162,8 +200,8 @@ export function DashboardTab({ state, financials, onNavigate }: DashboardTabProp
 
           <FreedomGauge
             progress={financials.freedomProgress}
-            passiveIncome={financials.totalPassiveIncome}
-            totalExpenses={financials.totalExpenses}
+            passiveIncome={financials.netPassiveIncome}
+            totalExpenses={freedomExpenses}
             compact
           />
         </div>

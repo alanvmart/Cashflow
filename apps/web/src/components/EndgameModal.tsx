@@ -3,6 +3,7 @@ import { RotateCcw, Trophy } from 'lucide-react';
 import { formatMoney } from '../lib/format';
 import { haptic } from '../lib/telegram';
 import { GameDialog } from './GameDialog';
+import { RadarPostMortem } from './RadarPostMortem';
 
 interface EndgameModalProps {
   state: GameState;
@@ -47,11 +48,13 @@ export function EndgameModal({
 
         <p className="mt-2 text-sm text-slate-400">
           {isWon
-            ? 'Tus ingresos pasivos ya superan todos tus gastos mensuales. ¡El dinero ahora trabaja para ti!'
+            ? 'Tus ingresos pasivos netos ya superan todos tus gastos de vida y deudas. ¡El dinero trabaja para ti!'
             : state.bankruptReason || 'Tus deudas y gastos superaron tu liquidez.'}
         </p>
 
-        <div className="grid grid-cols-2 gap-2.5 my-5 text-left">
+        <RadarPostMortem state={state} financials={financials} />
+
+        <div className="grid grid-cols-2 gap-2.5 my-4 text-left">
           <div className="rounded-2xl bg-slate-950/65 border border-white/8 p-3">
             <div className="text-[11px] text-slate-400">Ingresos Pasivos</div>
             <div className="font-display text-lg font-bold text-emerald-300 tabular-nums">

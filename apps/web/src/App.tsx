@@ -17,7 +17,7 @@ import {
   Trophy,
   Zap,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatedNumber } from './components/AnimatedNumber';
 import { EndgameModal } from './components/EndgameModal';
 import { EventModal } from './components/EventModal';
@@ -62,6 +62,9 @@ export function App() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [choosingProfession, setChoosingProfession] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [cashPulse, setCashPulse] = useState<{ id: number; delta: number } | null>(null);
+  const prevCashRef = useRef<number | null>(null);
+  const prevMilestoneRef = useRef<number>(0);
 
   const pushToast = useCallback((text: string, tone: ToastItem['tone'] = 'emerald') => {
     const id = Date.now() + Math.random();
@@ -71,11 +74,38 @@ export function App() {
     }, 2400);
   }, []);
 
-  const applyResponse = useCallback((res: GameResponse) => {
-    setUserName(res.user.displayName);
-    setState(res.state);
-    setFinancials(res.financials);
-  }, []);
+  const applyResponse = useCallback(
+    (res: GameResponse) => {
+      setUserName(res.user.displayName);
+
+      // Floating cash delta particle juice
+      if (res.state && prevCashRef.current !== null && res.state.cash !== prevCashRef.current) {
+        const delta = res.state.cash - prevCashRef.current;
+        const id = Date.now();
+        setCashPulse({ id, delta });
+        setTimeout(() => {
+          setCashPulse((curr) => (curr?.id === id ? null : curr));
+        }, 1500);
+      }
+      prevCashRef.current = res.state ? res.state.cash : null;
+
+      // Financial Freedom milestone celebration (25%, 50%, 75%)
+      if (res.financials) {
+        const currentBucket = Math.floor(res.financials.freedomProgress / 25) * 25;
+        if (currentBucket > prevMilestoneRef.current && currentBucket >= 25 && currentBucket < 100) {
+          haptic('success');
+          pushToast(`🎉 ¡Hito alcanzado: ${currentBucket}% de Libertad Financiera!`, 'cyan');
+        }
+        prevMilestoneRef.current = currentBucket;
+      } else {
+        prevMilestoneRef.current = 0;
+      }
+
+      setState(res.state);
+      setFinancials(res.financials);
+    },
+    [pushToast],
+  );
 
   useEffect(() => {
     initTelegramApp();
@@ -199,7 +229,9 @@ export function App() {
               className={`px-4 py-2 rounded-full text-xs font-bold shadow-xl border backdrop-blur-md ${
                 t.tone === 'rose'
                   ? 'bg-rose-950/90 border-rose-400/40 text-rose-200'
-                  : 'bg-emerald-950/90 border-emerald-400/40 text-emerald-200'
+                  : t.tone === 'cyan'
+                    ? 'bg-amber-950/90 border-amber-300/50 text-amber-200 shadow-amber-500/20'
+                    : 'bg-emerald-950/90 border-emerald-400/40 text-emerald-200'
               }`}
             >
               {t.text}
@@ -225,8 +257,23 @@ export function App() {
                   {state.energy}
                 </span>
               </div>
-              <div className="font-display text-lg font-bold text-white leading-tight">
+              <div className="font-display text-lg font-bold text-white leading-tight flex items-center gap-2">
                 <AnimatedNumber value={state.cash} />
+                <AnimatePresence>
+                  {cashPulse && (
+                    <motion.span
+                      key={cashPulse.id}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      className={`text-xs font-bold tabular-nums ${
+                        cashPulse.delta >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                      }`}
+                    >
+                      {formatMoney(cashPulse.delta, true)}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
               </div>
             </div>
           </div>
@@ -301,8 +348,8 @@ export function App() {
             <div className="py-2 flex justify-center">
               <FreedomGauge
                 progress={financials.freedomProgress}
-                passiveIncome={financials.totalPassiveIncome}
-                totalExpenses={financials.totalExpenses}
+                passiveIncome={financials.netPassiveIncome}
+                totalExpenses={Math.max(1, financials.totalExpenses - financials.totalTaxes)}
               />
             </div>
 
@@ -314,8 +361,23 @@ export function App() {
                   {state.energy}/{state.maxEnergy} energía
                 </span>
               </div>
-              <div className="font-display text-3xl font-bold text-white mt-1">
+              <div className="font-display text-3xl font-bold text-white mt-1 flex items-baseline gap-2.5">
                 <AnimatedNumber value={state.cash} />
+                <AnimatePresence>
+                  {cashPulse && (
+                    <motion.span
+                      key={cashPulse.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -12 }}
+                      className={`text-sm font-bold tabular-nums ${
+                        cashPulse.delta >= 0 ? 'text-emerald-300' : 'text-rose-300'
+                      }`}
+                    >
+                      {formatMoney(cashPulse.delta, true)}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
               </div>
               <div className="mt-2 flex items-center justify-between text-xs pt-2 border-t border-white/8">
                 <span className="text-slate-400">Flujo mensual neto</span>
@@ -461,6 +523,12 @@ export function App() {
                     runAction(
                       () => api.takeLoan(amount),
                       () => `Préstamo de ${formatMoney(amount)} acreditado.`,
+                    )
+                  }
+                  onFormLLC={() =>
+                    runAction(
+                      () => api.formLLC(),
+                      () => '🏛️ ¡Holding / LLC constituida! Impuestos pasivos bajaron al 4%.',
                     )
                   }
                 />

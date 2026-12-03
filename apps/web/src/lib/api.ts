@@ -98,6 +98,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ actionId }),
     }),
+  formLLC: () =>
+    request<GameResponse>('/api/game/llc', {
+      method: 'POST',
+    }),
   resolveEvent: (choiceId: string) =>
     request<GameResponse>('/api/game/event/resolve', {
       method: 'POST',

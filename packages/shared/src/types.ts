@@ -168,6 +168,13 @@ export interface MonthSummary {
 
 export type GameStatus = 'playing' | 'won' | 'bankrupt';
 
+export interface MissionProgress {
+  id: string;
+  title: string;
+  rewardLabel: string;
+  completed: boolean;
+}
+
 export interface GameState {
   version: number;
   gameId: string;
@@ -182,6 +189,8 @@ export interface GameState {
   childrenCount: number;
   layoffMonthsRemaining: number;
   financialIQ: number;
+  hasLLC: boolean;
+  completedMissions: string[];
   macroCycle: MacroCycle;
   health: number;
   happiness: number;
@@ -207,6 +216,11 @@ export interface FinancialSummary {
   assetPassiveIncome: number;
   dividendIncome: number;
   totalPassiveIncome: number;
+  passiveTaxRate: number;
+  passiveTaxes: number;
+  netPassiveIncome: number;
+  salaryTaxes: number;
+  totalTaxes: number;
   totalIncome: number;
   fixedExpenses: number;
   effectiveFixedExpenses: number;
@@ -223,6 +237,9 @@ export interface FinancialSummary {
   netWorth: number;
   availableCredit: number;
   bankLoanMonthlyRate: number;
+  canFormLLC: boolean;
+  llcCost: number;
+  missions: MissionProgress[];
 }
 
 export interface LeaderboardEntry {

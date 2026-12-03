@@ -464,7 +464,8 @@ export function generateMonthlyEvent(
   if (bucket < 0.78) {
     const repair = roundMoney(Math.max(300, fin.effectiveFixedExpenses * 0.24));
     const diy = roundMoney(repair * 0.42);
-    const taxBill = roundMoney(Math.max(450, state.salary * 0.18));
+    const baseTax = roundMoney(Math.max(450, state.salary * 0.18));
+    const taxBill = state.hasLLC ? roundMoney(baseTax * 0.72) : baseTax;
 
     const expenseEvents: Array<() => GameEvent> = [
       () => ({

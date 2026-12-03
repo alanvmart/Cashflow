@@ -5,6 +5,8 @@ import {
   buyStock,
   computeFinancials,
   createNewGame,
+  formLLC,
+  normalizeGameState,
   performLifeAction,
   repayLoan,
   resolveEvent,
@@ -25,7 +27,9 @@ describe('CashFlow Game Engine v2 (Kiyosaki Calibrated)', () => {
     expect(state.financialIQ).toBe(15);
     expect(state.macroCycle.id).toBe('expansion');
     expect(state.availableDeals.length).toBe(3);
-    expect(fin.monthlyCashflow).toBe(state.salary - state.fixedExpenses - fin.debtPayments);
+    expect(fin.monthlyCashflow).toBe(
+      state.salary - state.fixedExpenses - fin.debtPayments - fin.totalTaxes,
+    );
     expect(fin.emergencyMonths).toBeGreaterThan(0);
   });
 
@@ -36,7 +40,9 @@ describe('CashFlow Game Engine v2 (Kiyosaki Calibrated)', () => {
     state = buyStock(state, 'REIT', 10);
     const reit = state.stocks.find((s) => s.ticker === 'REIT')!;
     expect(reit.sharesOwned).toBe(10);
-    expect(state.cash).toBe(startCash - reit.price * 10);
+    // First investment mission grants +$250 bonus!
+    expect(state.completedMissions).toContain('first-investment');
+    expect(state.cash).toBe(startCash - reit.price * 10 + 250);
 
     const fin = computeFinancials(state);
     expect(fin.dividendIncome).toBeGreaterThan(0);
@@ -182,6 +188,29 @@ describe('CashFlow Game Engine v2 (Kiyosaki Calibrated)', () => {
     state.cash = 200;
     state = buyDeal(state, deal.id, fixedRng, true);
     expect(state.ownedAssets.length).toBe(1);
+  });
+
+  it('forms an LLC to slash passive income taxes from 15% to 4% and migrates v2 saves', () => {
+    let state = createNewGame('developer', fixedRng);
+    state.financialIQ = 45;
+    state.cash = 10000;
+    state = buyDeal(state, state.availableDeals[0].id, fixedRng);
+
+    const beforeLLC = computeFinancials(state);
+    expect(beforeLLC.passiveTaxRate).toBe(0.15);
+
+    state = formLLC(state);
+    expect(state.hasLLC).toBe(true);
+    const afterLLC = computeFinancials(state);
+    expect(afterLLC.passiveTaxRate).toBe(0.04);
+    expect(afterLLC.netPassiveIncome).toBeGreaterThan(beforeLLC.netPassiveIncome);
+
+    // Verify v2 -> v3 migration preserves progress
+    const v2Mock = { ...state, version: 2, hasLLC: undefined, completedMissions: undefined } as unknown as typeof state;
+    const migrated = normalizeGameState(v2Mock);
+    expect(migrated.version).toBe(3);
+    expect(migrated.hasLLC).toBe(false);
+    expect(migrated.completedMissions).toEqual([]);
   });
 
   it('buys deals and detects financial freedom win', () => {

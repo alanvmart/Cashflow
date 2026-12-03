@@ -22,6 +22,29 @@ export type { RngFn };
 const roundMoney = (n: number): number => Math.round(n);
 const clamp = (n: number, min: number, max: number): number => Math.max(min, Math.min(max, n));
 
+export const LLC_FORMATION_COST = 1500;
+export const LLC_MIN_IQ = 40;
+
+export function getSalaryTaxRate(salary: number): number {
+  if (salary >= 5500) return 0.21;
+  if (salary >= 3800) return 0.18;
+  if (salary >= 2800) return 0.17;
+  return 0.15;
+}
+
+export function normalizeGameState(raw: GameState): GameState {
+  const next = structuredClone(raw);
+  if (typeof next.hasLLC !== 'boolean') next.hasLLC = false;
+  if (!Array.isArray(next.completedMissions)) next.completedMissions = [];
+  if (next.version < 3) {
+    // Smoothly migrate v2 fixedExpenses so total expenses with explicit salary taxes stay fair
+    const estSalaryTax = roundMoney(next.salary * getSalaryTaxRate(next.salary));
+    next.fixedExpenses = Math.max(800, next.fixedExpenses - estSalaryTax);
+    next.version = 3;
+  }
+  return next;
+}
+
 export function getBankLoanRate(cycleId: MacroCycleId): number {
   if (cycleId === 'boom') return 0.08;
   if (cycleId === 'inflation' || cycleId === 'recession') return 0.12;
@@ -94,18 +117,28 @@ export function computeFinancials(state: GameState): FinancialSummary {
     state.stocks.reduce((sum, s) => sum + s.sharesOwned * s.monthlyDividendPerShare, 0),
   );
   const totalPassiveIncome = positiveAssetPassive + dividendIncome;
+  const passiveTaxRate = state.hasLLC ? 0.04 : 0.15;
+  const passiveTaxes = roundMoney(totalPassiveIncome * passiveTaxRate);
+  const netPassiveIncome = Math.max(0, totalPassiveIncome - passiveTaxes);
+
   const effectiveSalary =
     state.layoffMonthsRemaining > 0 ? roundMoney(state.salary * 0.35) : state.salary;
+  const salaryTaxes = roundMoney(effectiveSalary * getSalaryTaxRate(state.salary));
+  const totalTaxes = salaryTaxes + passiveTaxes;
   const totalIncome = effectiveSalary + totalPassiveIncome;
 
   const inflationMult = state.macroCycle.id === 'inflation' ? 1.08 : 1;
   const effectiveFixedExpenses = roundMoney(state.fixedExpenses * inflationMult);
   const debtPayments = state.loans.reduce((sum, l) => sum + l.monthlyPayment, 0);
-  const totalExpenses = effectiveFixedExpenses + debtPayments + trapAssetDrain;
+  // Expenses for living + debt + taxes (freedom requires netPassiveIncome >= non-salary living+debt expenses!)
+  const livingAndDebtExpenses = effectiveFixedExpenses + debtPayments + trapAssetDrain;
+  const totalExpenses = livingAndDebtExpenses + totalTaxes;
   const monthlyCashflow = totalIncome - totalExpenses;
 
-  const freedomProgress =
-    totalExpenses <= 0 ? 100 : clamp(Math.round((totalPassiveIncome / totalExpenses) * 1000) / 10, 0, 100);
+  // Classic Kiyosaki escape: when you quit your job you stop paying salary taxes,
+  // so you are free once your NET passive income (after passive tax) covers living + debt expenses!
+  const freedomTarget = Math.max(1, livingAndDebtExpenses);
+  const freedomProgress = clamp(Math.round((netPassiveIncome / freedomTarget) * 1000) / 10, 0, 100);
 
   const emergencyMonths =
     totalExpenses <= 0 ? 12 : Math.round((Math.max(0, state.cash) / totalExpenses) * 10) / 10;
@@ -134,12 +167,46 @@ export function computeFinancials(state: GameState): FinancialSummary {
   const availableCredit = Math.max(0, roundMoney(maxCreditLine - revolvingDebt));
   const bankLoanMonthlyRate = getBankLoanRate(state.macroCycle.id);
 
+  const hasPositiveAsset = state.ownedAssets.some((a) => a.monthlyCashflow > 0);
+  const canFormLLC =
+    !state.hasLLC &&
+    state.financialIQ >= LLC_MIN_IQ &&
+    hasPositiveAsset &&
+    state.cash >= LLC_FORMATION_COST;
+
+  const completedSet = new Set(state.completedMissions ?? []);
+  const missions = [
+    {
+      id: 'first-investment',
+      title: 'Compra tu primer activo o acción',
+      rewardLabel: '+$250 · +5 IQ',
+      completed: completedSet.has('first-investment'),
+    },
+    {
+      id: 'iq-radar',
+      title: 'Alcanza IQ Financiero ≥ 35 (Radar Trampas)',
+      rewardLabel: '+$300',
+      completed: completedSet.has('iq-radar'),
+    },
+    {
+      id: 'reserve-or-llc',
+      title: 'Crea Fondo ≥ 2 meses o funda tu LLC',
+      rewardLabel: '+$400 · +6 IQ',
+      completed: completedSet.has('reserve-or-llc'),
+    },
+  ];
+
   return {
     salary: state.salary,
     effectiveSalary,
     assetPassiveIncome: positiveAssetPassive,
     dividendIncome,
     totalPassiveIncome,
+    passiveTaxRate,
+    passiveTaxes,
+    netPassiveIncome,
+    salaryTaxes,
+    totalTaxes,
     totalIncome,
     fixedExpenses: state.fixedExpenses,
     effectiveFixedExpenses,
@@ -156,6 +223,9 @@ export function computeFinancials(state: GameState): FinancialSummary {
     netWorth,
     availableCredit,
     bankLoanMonthlyRate,
+    canFormLLC,
+    llcCost: LLC_FORMATION_COST,
+    missions,
   };
 }
 
@@ -257,7 +327,7 @@ export function createNewGame(professionId: string, rng: RngFn = Math.random): G
   const macroCycle = createMacroCycle('expansion', rng);
 
   const state: GameState = {
-    version: 2,
+    version: 3,
     gameId: randomId('game', rng),
     status: 'playing',
     month: 1,
@@ -270,6 +340,8 @@ export function createNewGame(professionId: string, rng: RngFn = Math.random): G
     childrenCount: 0,
     layoffMonthsRemaining: 0,
     financialIQ: 15,
+    hasLLC: false,
+    completedMissions: [],
     macroCycle,
     health: 88,
     happiness: 84,
@@ -307,13 +379,65 @@ function assertPlayable(state: GameState): void {
   }
 }
 
-function checkWinCondition(state: GameState): void {
+function evaluateMissions(state: GameState): void {
+  if (!Array.isArray(state.completedMissions)) state.completedMissions = [];
+  const hasInvested =
+    state.ownedAssets.some((a) => a.monthlyCashflow > 0) ||
+    state.stocks.some((s) => s.sharesOwned > 0);
+
+  if (hasInvested && !state.completedMissions.includes('first-investment')) {
+    state.completedMissions.push('first-investment');
+    state.cash += 250;
+    state.financialIQ = clamp(state.financialIQ + 5, 0, 100);
+  }
+  if (state.financialIQ >= 35 && !state.completedMissions.includes('iq-radar')) {
+    state.completedMissions.push('iq-radar');
+    state.cash += 300;
+  }
   const fin = computeFinancials(state);
-  if (fin.totalExpenses > 0 && fin.totalPassiveIncome >= fin.totalExpenses) {
+  if ((fin.emergencyMonths >= 2 || state.hasLLC) && !state.completedMissions.includes('reserve-or-llc')) {
+    state.completedMissions.push('reserve-or-llc');
+    state.cash += 400;
+    state.financialIQ = clamp(state.financialIQ + 6, 0, 100);
+  }
+}
+
+function checkWinCondition(state: GameState): void {
+  evaluateMissions(state);
+  const fin = computeFinancials(state);
+  if (fin.freedomProgress >= 100) {
     state.status = 'won';
     state.wonAtMonth = state.month;
     state.pendingEvent = null;
   }
+}
+
+export function formLLC(state: GameState): GameState {
+  assertPlayable(state);
+  if (state.hasLLC) {
+    throw new Error('Ya tienes tu LLC / Holding constituida.');
+  }
+  if (state.financialIQ < LLC_MIN_IQ) {
+    throw new Error(`Necesitas IQ Financiero ≥ ${LLC_MIN_IQ} para fundar una LLC.`);
+  }
+  const hasPositiveAsset = state.ownedAssets.some((a) => a.monthlyCashflow > 0);
+  if (!hasPositiveAsset) {
+    throw new Error('Necesitas al menos 1 activo generador antes de constituir tu Holding.');
+  }
+  if (state.cash < LLC_FORMATION_COST) {
+    throw new Error(`Necesitas $${LLC_FORMATION_COST} en efectivo para constituir la LLC.`);
+  }
+
+  const next: GameState = structuredClone(state);
+  next.cash -= LLC_FORMATION_COST;
+  next.hasLLC = true;
+  next.financialIQ = clamp(next.financialIQ + 10, 0, 100);
+  next.happiness = clamp(next.happiness + 6, 0, 100);
+  next.lastMentorTip =
+    'Padre Rico (Cap. 4): ¡Holding constituido! Tus ingresos pasivos ahora tributan solo 4% (antes 15%) y ahorras 28% en ajustes fiscales.';
+
+  checkWinCondition(next);
+  return next;
 }
 
 function settleNegativeCash(next: GameState): void {
@@ -766,7 +890,7 @@ export function advanceMonth(state: GameState, rng: RngFn = Math.random): GameSt
     salary: finBefore.effectiveSalary,
     assetPassiveIncome: finBefore.assetPassiveIncome,
     dividendIncome: finBefore.dividendIncome,
-    fixedExpenses: finBefore.effectiveFixedExpenses,
+    fixedExpenses: finBefore.effectiveFixedExpenses + finBefore.totalTaxes,
     debtPayments: finBefore.debtPayments,
     netCashflow,
     burnoutPenalty,

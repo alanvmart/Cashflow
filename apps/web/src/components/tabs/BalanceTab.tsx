@@ -3,6 +3,7 @@ import { CreditCard, Layers, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { formatMoney } from '../../lib/format';
 import { haptic } from '../../lib/telegram';
+import { CashflowDiagram } from '../CashflowDiagram';
 
 interface BalanceTabProps {
   state: GameState;
@@ -28,6 +29,9 @@ export function BalanceTab({
 
   return (
     <div className="space-y-4">
+      {/* Animated Rich Dad 4-Quadrant Flow Diagram */}
+      <CashflowDiagram state={state} financials={financials} />
+
       {/* Rich Dad Cashflow Statement */}
       <div className="neo-card rounded-3xl p-4 sm:p-5">
         <div className="flex items-center justify-between mb-3">
@@ -85,6 +89,14 @@ export function BalanceTab({
               <span>Cuotas y pasivos</span>
               <span className="font-semibold text-rose-300 tabular-nums">
                 {formatMoney(financials.debtPayments)}
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-300">
+              <span>
+                Impuestos ({state.hasLLC ? '🏛️ LLC 4% pasivo' : '15% pasivo'})
+              </span>
+              <span className="font-semibold text-amber-300 tabular-nums">
+                {formatMoney(financials.totalTaxes)}
               </span>
             </div>
             <div className="pt-1.5 border-t border-white/8 flex justify-between font-bold text-white">
